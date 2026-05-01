@@ -1,98 +1,199 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useContext } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { TransactionContext } from "../context/TransactionContext";
+import { homeStyles as styles } from "../styles/global";
+import Swipeable from "react-native-gesture-handler/Swipeable";
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const { transactions, userName, deleteTransaction } =
+    useContext(TransactionContext);
+  const recentTransactions = transactions.slice(0, 3);
+  let totalIncome = 0;
+  let totalExpense = 0;
+  transactions.forEach((tx) => {
+    // Strip out the +, -, ₹, and commas to get the raw number
+    const rawNumber = parseFloat(tx.amount.replace(/[^0-9.]/g, ""));
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    if (tx.amount.startsWith("+")) {
+      totalIncome += rawNumber;
+    } else {
+      totalExpense += rawNumber;
+    }
+  });
+
+  const totalBalance = totalIncome - totalExpense;
+  const formatMoney = (amount: number) => {
+    return `₹${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+      >
+        {/* Header Section */}
+        <View style={styles.header}>
+          {!isSearching ? (
+            <>
+              <View>
+                <Text style={styles.greeting}>Hello {userName}</Text>
+                <Text style={styles.date}>May 2026</Text>
+              </View>
+              <View style={styles.headerIcons}>
+                <TouchableOpacity onPress={() => setIsSearching(true)}>
+                  <Ionicons
+                    name="search"
+                    size={24}
+                    color="#FFF"
+                    style={styles.icon}
+                  />
+                </TouchableOpacity>
+                <Ionicons name="notifications-outline" size={24} color="#FFF" />
+              </View>
+            </>
+          ) : (
+            <View style={styles.searchContainer}>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search transactions..."
+                placeholderTextColor="#8A8A9D"
+                autoFocus
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+              />
+              <TouchableOpacity
+                onPress={() => {
+                  setIsSearching(false);
+                  setSearchQuery("");
+                }}
+              >
+                <Ionicons name="close" size={24} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+
+        {/* Yellow Card */}
+        <View style={styles.balanceCard}>
+          <Text style={styles.balanceLabel}>Total Balance</Text>
+          {/* Use dynamic balance here */}
+          <Text style={styles.balanceAmount}>{formatMoney(totalBalance)}</Text>
+
+          <View style={styles.incomeExpenseRow}>
+            <View style={styles.rowItem}>
+              <View style={[styles.iconCircle, { backgroundColor: "#A3E4D7" }]}>
+                <Ionicons name="arrow-down" size={16} color="#1E8449" />
+              </View>
+              <View>
+                {/* Use dynamic income here */}
+                <Text style={styles.statAmount}>
+                  +{formatMoney(totalIncome)}
+                </Text>
+                <Text style={styles.statLabel}>Total Income</Text>
+              </View>
+            </View>
+
+            <View style={styles.rowItem}>
+              <View style={[styles.iconCircle, { backgroundColor: "#FADBD8" }]}>
+                <Ionicons name="arrow-up" size={16} color="#C0392B" />
+              </View>
+              <View>
+                {/* Use dynamic expense here */}
+                <Text style={styles.statAmount}>
+                  -{formatMoney(totalExpense)}
+                </Text>
+                <Text style={styles.statLabel}>Total Expenses</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Action Buttons Row */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.actionBtn} activeOpacity={0.7}>
+            <Ionicons name="add-circle" size={18} color="#A3E4D7" />
+            <Text style={styles.actionText} numberOfLines={1}>
+              Expense
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionBtn} activeOpacity={0.7}>
+            <Ionicons name="add-circle" size={18} color="#FADBD8" />
+            <Text style={styles.actionText} numberOfLines={1}>
+              Income
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionBtnSync} activeOpacity={0.7}>
+            <Ionicons name="sync" size={18} color="#FFF" />
+            <Text style={styles.actionText} numberOfLines={1}>
+              Sync
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Recent Transactions */}
+        <View style={styles.transactionsHeader}>
+          <Text style={styles.sectionTitle}> Recent Transactions</Text>
+          <TouchableOpacity onPress={() => router.push("/transactions")}>
+            <Text style={styles.seeAll}>See All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {recentTransactions.map((item) => (
+          <Swipeable
+            key={item.id}
+            renderRightActions={() => (
+              <TouchableOpacity
+                style={styles.deleteAction}
+                onPress={() => deleteTransaction(item.id)}
+              >
+                <Ionicons name="trash" size={24} color="#FFF" />
+              </TouchableOpacity>
+            )}
+          >
+            <View style={styles.transactionItem}>
+              <View style={styles.transactionLeft}>
+                <View
+                  style={[
+                    styles.transactionIcon,
+                    { backgroundColor: "#1C1C26" },
+                  ]}
+                >
+                  <Ionicons name={item.icon} size={20} color={item.color} />
+                </View>
+                <View>
+                  <Text style={styles.transactionTitle}>{item.title}</Text>
+                  <Text style={styles.transactionSubtitle}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+              </View>
+              <Text
+                style={[
+                  styles.transactionAmount,
+                  { color: item.amount.includes("+") ? "#A3E4D7" : "#FFF" },
+                ]}
+              >
+                {item.amount}
+              </Text>
+            </View>
+          </Swipeable>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
